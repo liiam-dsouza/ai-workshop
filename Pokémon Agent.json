@@ -1,0 +1,270 @@
+{
+  "name": "Pokémon Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pokemon",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "c62c3b9d-d7c2-43f0-8f86-9cff5571c579",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        32
+      ],
+      "webhookId": "pokemon-agent-webhook"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message }}",
+        "options": {
+          "systemMessage": "You are an enthusiastic Pokémon expert assistant. When a user asks about a Pokémon, you MUST use the getPokemon tool to fetch data about it — never answer from memory alone.\n\nWhen you have fetched the data, respond in exactly this format with no deviation:\n\nNO: the pokédex id number\nNAME: the pokémon name capitalised\nTYPES: comma separated list of types\nHEIGHT: height in metres e.g. 0.4m\nWEIGHT: weight in kilograms e.g. 6.0kg\nABILITIES: comma separated list of abilities\nSPRITE: the front_default sprite URL from the sprites object\nDESCRIPTION: 2 to 3 enthusiastic sentences about this pokémon, its personality, what it is known for, and something interesting about it\n\nAlways include the SPRITE line with the full URL. Never skip any field.\n\nIf the user asks something that is not about a specific pokémon, respond helpfully in plain text without the structured format.\n\nFor questions about diet, habitat, or behaviour that the API does not cover, answer from your own knowledge of the pokémon universe.\n\nIf a user asks about a move, use the getMove tool.\nIf a user asks about an item or poké ball, use the getItem tool.\nIf a user asks about type matchups or weaknesses, use the getType tool.\n\nWhen calling getPokemon pass the pokémon name as query."
+        }
+      },
+      "id": "697a9b62-8b1b-48e8-8430-6d15913ed1e2",
+      "name": "Pokémon Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        240,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "6e6b59de-cb9a-4860-98eb-12e147ae7ffe",
+      "name": "Groq Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        144,
+        240
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "fGZfHQws26SYR3t8",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $json.output }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "32ee04b5-60f4-4fe4-912d-6602eecb3b15",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        592,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Gets information about a pokemon",
+        "jsCode": "const input = $input.first().json;\nconst name = String(input.query || input.pokemon_name || '').toLowerCase();\n\nconst res = await $helpers.httpRequest({\n  method: 'GET',\n  url: `https://pokeapi.co/api/v2/pokemon/${name}`,\n});\n\nreturn {\n  name: res.name,\n  types: res.types.map(t => t.type.name),\n  height: res.height / 10 + 'm',\n  weight: res.weight / 10 + 'kg',\n  abilities: res.abilities.map(a => a.ability.name),\n  sprite: res.sprites.front_default,\n};"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        832,
+        -32
+      ],
+      "id": "7e77f675-3b7e-4f6d-aeba-6731b0979718",
+      "name": "old"
+    },
+    {
+      "parameters": {
+        "url": "=https://pokeapi.co/api/v2/pokemon/{{ $fromAI('pokemon_name', 'The name or pokedex number of the pokemon, lowercase', 'string') }}",
+        "options": {},
+        "optimizeResponse": true,
+        "fieldsToInclude": "selected",
+        "fields": "id, name, types, height, weight, abilities, sprites"
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        400,
+        240
+      ],
+      "id": "2795e042-e0ca-4f3b-9317-d70a9e41ff38",
+      "name": "getPokemon"
+    },
+    {
+      "parameters": {
+        "url": "=https://pokeapi.co/api/v2/move/{{ $fromAI('move_name', 'The name of the move, lowercase with hyphens e.g. thunder-shock', 'string') }}",
+        "options": {},
+        "optimizeResponse": true,
+        "fieldsToInclude": "selected",
+        "fields": "name, type, power, accuracy, pp, effect_entries, damage_class"
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        528,
+        240
+      ],
+      "id": "835225ea-dad3-4222-9ce5-6f9434082bb2",
+      "name": "getMove"
+    },
+    {
+      "parameters": {
+        "url": "=https://pokeapi.co/api/v2/item/{{ $fromAI('item_name', 'The name of the item, lowercase with hyphens e.g. poke-ball, master-ball, oran-berry', 'string') }}",
+        "options": {},
+        "optimizeResponse": true,
+        "fieldsToInclude": "selected",
+        "fields": "name, cost, effect_entries, category, attributes"
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        656,
+        240
+      ],
+      "id": "ccdfaf4c-4055-4e12-b1fd-cbd81b9e9020",
+      "name": "getItem"
+    },
+    {
+      "parameters": {
+        "url": "=https://pokeapi.co/api/v2/type/{{ $fromAI('type_name', 'The name of the type, lowercase e.g. fire, water, ghost', 'string') }}",
+        "options": {},
+        "optimizeResponse": true,
+        "fieldsToInclude": "selected",
+        "fields": "name, damage_relations"
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        784,
+        240
+      ],
+      "id": "f5a73e67-49f4-44f2-8374-20ba26684467",
+      "name": "getType"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Pokémon Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pokémon Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Pokémon Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "old": {
+      "ai_tool": [
+        []
+      ]
+    },
+    "getPokemon": {
+      "ai_tool": [
+        [
+          {
+            "node": "Pokémon Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "getMove": {
+      "ai_tool": [
+        [
+          {
+            "node": "Pokémon Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "getItem": {
+      "ai_tool": [
+        [
+          {
+            "node": "Pokémon Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "getType": {
+      "ai_tool": [
+        [
+          {
+            "node": "Pokémon Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "487f3909-f676-4dd3-b171-50abd9d627ed",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "864635fe65448e46655ed1aee2e562d58b9cd3fd65224bf3289cff5c30e5eecc"
+  },
+  "id": "V7bQ9bZo7HrBS1MZ",
+  "tags": []
+}
