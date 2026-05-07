@@ -1,0 +1,32 @@
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: poke-agent
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=false
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - NODE_ENV=production
+      - WEBHOOK_URL=http://localhost:8080/
+      - GENERIC_TIMEZONE=Australia/Brisbane
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  pokeagent-ui:
+    image: nginx:alpine
+    container_name: pokeagent-ui
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./pokeagent.html:/usr/share/nginx/html/index.html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - n8n
+
+volumes:
+  n8n_data:
